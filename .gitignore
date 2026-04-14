@@ -1,0 +1,4 @@
+*.pth
+*.log
+data/
+__pycache__/
