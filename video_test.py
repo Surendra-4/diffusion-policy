@@ -109,7 +109,7 @@ noise_scheduler = DDIMScheduler(
 # support both files
 checkpoint_path = "best_model.pth" if os.path.exists("best_model.pth") else "checkpoint.pth"
 
-ckpt = torch.load(checkpoint_path, map_location=device)
+ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
 
 eval_model = DiffusionUNet(2, 5, OBS_HORIZON).to(device)
 eval_model.load_state_dict(ckpt['model'])

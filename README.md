@@ -195,6 +195,5 @@ The method is theirs as well. The policy is a denoiser that outputs a whole chun
 - No random seeds, so neither training nor evaluation repeats exactly.
 - The model classes are copied into all three scripts. Change the UNet in train.py and you have to make the same change in test.py and video_test.py by hand.
 - test.py prints its score after it renders the demo video. If the video writer fails, for example because imageio has no ffmpeg plugin, the 50 episodes you just ran end without a number.
-- video_test.py calls torch.load without weights_only=False. The checkpoints store the normalization stats as numpy arrays, and recent PyTorch versions refuse to unpickle those by default, so the script can't load a checkpoint until you add the flag. train.py and test.py already pass it.
 - The block angle goes in raw and gets min-max scaled like everything else. So an angle just above zero and one just below 2π land at opposite ends of the scaled range, even though they're nearly the same orientation.
 - Notebook leftovers. test.py's header says "SINGLE CELL", and there are unused imports (DDIMScheduler and collections in train.py, gymnasium in both eval scripts, matplotlib in video_test.py).
