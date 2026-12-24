@@ -6,6 +6,11 @@ The dataset class, the UNet, the training loop and both evaluation scripts are i
 
 I trained it for 1000 epochs and the training loss got down to 0.003879. There are two demo videos where the policy gets the T onto the target. There's no success rate, because test.py computes one but its output was never saved in the repo.
 
+<p align="center">
+  <img src="pusht_demo_hd.gif" width="384" alt="The policy pushing the gray T onto the green target in the Push-T simulator"><br>
+  <sub>pusht_demo_hd.mp4 as a GIF. The red cross is where the policy is sending the pusher.</sub>
+</p>
+
 ## What's in here
 
 ```
@@ -17,6 +22,7 @@ train2.log          training run: resumed at epoch 1, cut off in epoch 401
 train3.log          training run: fresh start, all 1000 epochs
 pusht_demo.mp4      one episode from video_test.py, 96x96 at 10 fps
 pusht_demo_hd.mp4   one episode from test.py, 192x192 at 20 fps
+pusht_demo_hd.gif   the same episode as a 384x384 GIF, for this README
 diffusion_policy/   git submodule with the original Diffusion Policy code, for the Push-T simulator
 ```
 
