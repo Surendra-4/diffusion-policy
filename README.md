@@ -2,7 +2,7 @@
 
 This is Diffusion Policy (Chi et al.) trained on the Push-T task, in the version that works from the simulator's state instead of camera images. The policy looks at the last two states and denoises random noise into the next 16 moves for the pusher. In test.py it runs the first 8 of those moves, then plans again.
 
-The dataset class, the UNet, the training loop and both evaluation scripts are in this repo. The only outside code is the Push-T simulator from the original Diffusion Policy project, and getting that importable is the annoying part of the setup.
+The dataset class, the UNet, the training loop and both evaluation scripts are in this repo. The only outside code is the Push-T simulator from the original Diffusion Policy project, which comes in as a git submodule.
 
 I trained it for 1000 epochs and the training loss got down to 0.003879. There are two demo videos where the policy gets the T onto the target. There's no success rate, because test.py computes one but its output was never saved in the repo.
 
@@ -17,7 +17,7 @@ train2.log          training run: resumed at epoch 1, cut off in epoch 401
 train3.log          training run: fresh start, all 1000 epochs
 pusht_demo.mp4      one episode from video_test.py, 96x96 at 10 fps
 pusht_demo_hd.mp4   one episode from test.py, 192x192 at 20 fps
-diffusion_policy/   empty. It's a submodule pointer with no .gitmodules (see Setup and running)
+diffusion_policy/   git submodule with the original Diffusion Policy code, for the Push-T simulator
 ```
 
 ## How it works
@@ -98,7 +98,7 @@ test.py is the one to use, and its header calls it the "FULL UPDATED EVALUATION 
 
 video_test.py is a quicker check. It runs 5 episodes with all 100 DDIM steps. Every predicted action gets executed before it replans, and nothing is clipped. It falls back to checkpoint.pth if best_model.pth is missing. As a sanity check it prints the mean of the first weight tensor after loading. Then it saves one episode as pusht_demo.mp4. That video stays at the env's native 96x96 and runs at 10 fps.
 
-Both scripts patch pymunk before they create the env, because the env crashed without it (that's the "fix env crash" comment in test.py). pymunk.Space.add_collision_handler, and add_default_collision_handler if it exists, gets replaced with a function that returns a dummy object. The function is called bulletproof_patch, which is a confident name for something that throws away the env's collision callback. The scripts only use obs, reward and done from env.step, so nothing in them reads what that callback would have done.
+Both scripts patch pymunk before they create the env, because the env crashed without it (that's the "fix env crash" comment in test.py). The env calls pymunk.Space.add_collision_handler every time it resets, and pymunk 7 dropped that method. The patch puts it back, along with add_default_collision_handler if that exists, as a function that returns a dummy object. The function is called bulletproof_patch, which is a confident name for something that throws away the env's collision callback. The scripts only use obs, reward and done from env.step, so nothing in them reads what that callback would have done.
 
 ## What the logs show
 
@@ -141,7 +141,7 @@ pusht_demo_hd.mp4 comes from test.py. That episode lasts 295 steps, so the env r
 There's no requirements file. These are the packages the imports in train.py need:
 
 ```bash
-git clone https://github.com/Surendra-4/diffusion-policy.git
+git clone --recursive https://github.com/Surendra-4/diffusion-policy.git
 cd diffusion-policy
 pip install torch numpy zarr diffusers tqdm
 ```
@@ -152,27 +152,26 @@ zarr only gets imported inside the dataset class, so it's easy to miss. Everythi
 python train.py
 ```
 
-The first run downloads and unpacks the dataset. If checkpoint.pth is already there, training resumes from it, so delete it when you want a fresh run. I ran training in the background with nohup, which is where the logs come from. The -u keeps the print lines in order with the progress bars.
+The first run downloads and unpacks the dataset. It runs on a CPU too, but one epoch took about 7.5 minutes on a shared 16-core server, so the full 1000 epochs is a GPU job. If checkpoint.pth is already there, training resumes from it, so delete it when you want a fresh run. I ran training in the background with nohup, which is where the logs come from. The -u keeps the print lines in order with the progress bars.
 
 ```bash
 nohup python -u train.py > train.log 2>&1 &
 ```
 
-The eval scripts need a few more packages. gymnasium and matplotlib are imported without being used, but the imports still have to succeed, and imageio needs the ffmpeg plugin to write mp4.
+The eval scripts need a few more packages. gymnasium and matplotlib are imported without being used, but the imports still have to succeed, and imageio needs the ffmpeg plugin to write mp4. gym, pygame, shapely, OpenCV and scikit-image are for the simulator, which still uses the old gym package.
 
 ```bash
-pip install gymnasium pymunk imageio imageio-ffmpeg matplotlib
+pip install gymnasium pymunk imageio imageio-ffmpeg matplotlib gym pygame shapely opencv-python-headless scikit-image
 ```
 
-Then there's the simulator. test.py and video_test.py import diffusion_policy.env.pusht.pusht_env, and that module isn't in this repo. diffusion_policy/ is committed as a submodule pointer (commit 5ba07ac) without a .gitmodules file, so a clone gets an empty folder, and `git submodule update --init` fails with "No url found for submodule path". You have to bring the original Diffusion Policy code yourself. One way is to clone it into the empty folder and put it on the path:
+Then there's the simulator. test.py and video_test.py import diffusion_policy.env.pusht.pusht_env, which lives in the original Diffusion Policy repo. diffusion_policy/ is that repo as a git submodule, pinned to commit 5ba07ac, and the `--recursive` in the clone above fetches it. If you cloned without it, run `git submodule update --init`. The package inside has no `__init__.py`, so Python only finds it with the submodule folder on the path:
 
 ```bash
-git clone https://github.com/real-stanford/diffusion_policy.git diffusion_policy
 PYTHONPATH=diffusion_policy python test.py
 PYTHONPATH=diffusion_policy python video_test.py
 ```
 
-That env has its own dependencies, so expect to install whatever it asks for the first time it imports. Both scripts also need a trained checkpoint in the current directory, and the repo doesn't ship one, so train first.
+Both scripts also need a trained checkpoint in the current directory, and the repo doesn't ship one, so train first. This setup was checked in December 2026 on Python 3.12 with the newest packages from pip, by training one epoch and running test.py.
 
 ## Where it comes from
 
@@ -182,9 +181,8 @@ The method is theirs as well. The policy is a denoiser that outputs a whole chun
 
 ## What's missing or rough
 
-- No requirements file and no pinned versions. The only install hint in the repo is a commented-out `!pip install` line at the top of video_test.py, and it leaves out zarr. The dataset is a Zarr v2 store, in case a new zarr release gives you trouble.
+- No requirements file and no pinned versions. The only install hint in the repo is a commented-out `!pip install` line at the top of video_test.py, and it leaves out zarr. The dataset is a Zarr v2 store, and zarr 3.5 still reads it.
 - No trained weights. .gitignore excludes *.pth, so you have to train before either eval script will run.
-- The simulator isn't in the repo, and the submodule pointer for it is broken (see Setup and running).
 - No evaluation score anywhere. The logs only cover training. test.py prints a success rate, but no output from it was saved, and the history dict in train.py has "success" and "reward" lists that nothing ever fills.
 - best_model.pth is picked by training loss. There's no validation split, so "best" means the epoch where the model's mean training loss was lowest, and what gets saved is the EMA weights from that epoch. Also, best_loss starts at infinity on every launch, so the first epoch after a resume always overwrites best_model.pth.
 - Hardcoded paths and settings. The dataset path, checkpoint names, video names and every hyperparameter are constants inside the scripts, and there are no command-line arguments.
